@@ -1,0 +1,656 @@
+<script>
+// ==========================================
+// 1. SISTEMA DE NAVEGAÇÃO INTELIGENTE
+// ==========================================
+
+class SmartNavigation {
+    constructor() {
+        this.currentSection = '';
+        this.sections = [];
+        this.isScrolling = false;
+        this.scrollThreshold = 100;
+        this.init();
+    }
+
+    init() {
+        this.cacheSections();
+        this.setupEventListeners();
+        this.setupScrollIndicators();
+        this.updateActiveSection();
+        this.setupKeyboardNavigation();
+    }
+
+    cacheSections() {
+        this.sections = Array.from(document.querySelectorAll('section[id]')).map(section => ({
+            id: section.id,
+            element: section,
+            top: section.offsetTop - this.scrollThreshold,
+            bottom: section.offsetTop + section.offsetHeight - this.scrollThreshold
+        }));
+    }
+
+    setupEventListeners() {
+        let scrollTimer;
+        window.addEventListener('scroll', () => {
+            if (!this.isScrolling) {
+                this.updateActiveSection();
+                this.updateProgressBar();
+            }
+            
+            clearTimeout(scrollTimer);
+            scrollTimer = setTimeout(() => {
+                this.isScrolling = false;
+            }, 100);
+        }, { passive: true });
+
+        window.addEventListener('resize', () => {
+            setTimeout(() => this.cacheSections(), 300);
+        });
+    }
+
+    setupKeyboardNavigation() {
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                this.navigateToNextSection();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                this.navigateToPrevSection();
+            }
+        });
+    }
+
+    updateActiveSection() {
+        const scrollPosition = window.scrollY + this.scrollThreshold;
+        
+        const activeSection = this.sections.find(section => 
+            scrollPosition >= section.top && scrollPosition < section.bottom
+        );
+
+        if (activeSection && activeSection.id !== this.currentSection) {
+            this.currentSection = activeSection.id;
+            this.updateUI();
+        }
+    }
+
+    updateUI() {
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.classList.toggle('active', 
+                link.getAttribute('data-scroll') === this.currentSection
+            );
+        });
+
+        document.querySelectorAll('.scroll-dot').forEach(dot => {
+            dot.classList.toggle('active',
+                dot.getAttribute('data-section') === this.currentSection
+            );
+        });
+
+        this.updateHeaderProgress();
+    }
+
+    updateProgressBar() {
+        const scrollTop = window.scrollY;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const scrollProgress = (scrollTop / docHeight) * 100;
+        
+        const progressBar = document.querySelector('.scroll-progress .progress-bar');
+        if (progressBar) {
+            progressBar.style.width = `${scrollProgress}%`;
+        }
+    }
+
+    updateHeaderProgress() {
+        const header = document.querySelector('header');
+        if (window.scrollY > 100) {
+            header.classList.add('scrolled');
+        } else {
+            header.classList.remove('scrolled');
+        }
+    }
+
+    navigateToSection(sectionId) {
+        this.isScrolling = true;
+        const targetSection = this.sections.find(s => s.id === sectionId);
+        
+        if (targetSection) {
+            window.scrollTo({
+                top: targetSection.top,
+                behavior: 'smooth'
+            });
+            history.replaceState(null, null, `#${sectionId}`);
+        }
+    }
+
+    setupScrollIndicators() {
+        document.querySelectorAll('.scroll-dot').forEach(dot => {
+            dot.addEventListener('click', () => {
+                const targetId = dot.getAttribute('data-section');
+                this.navigateToSection(targetId);
+            });
+        });
+
+        document.querySelectorAll('[data-scroll]').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const targetId = link.getAttribute('data-scroll');
+                this.navigateToSection(targetId);
+            });
+        });
+    }
+}
+
+// ==========================================
+// 2. CALCULADORA DE ECONOMIA INTERATIVA
+// ==========================================
+
+class EconomyCalculator {
+    constructor() {
+        this.config = {
+            kmPerDay: 30,
+            daysPerWeek: 5,
+            gasPrice: 5.80,
+            kwhPrice: 0.72,
+            gasEfficiency: 30,
+            electricEfficiency: 30,
+            maintenanceGas: 100,
+            maintenanceElectric: 30
+        };
+        this.init();
+    }
+
+    init() {
+        this.bindEvents();
+        this.calculate();
+        this.initChart();
+    }
+
+    bindEvents() {
+        const kmSlider = document.getElementById('kmSlider');
+        const kmValue = document.getElementById('kmValue');
+        
+        if (kmSlider && kmValue) {
+            kmSlider.addEventListener('input', (e) => {
+                this.config.kmPerDay = parseInt(e.target.value);
+                kmValue.textContent = `${this.config.kmPerDay} km`;
+                this.calculate();
+            });
+        }
+
+        const gasPriceInput = document.getElementById('gasPrice');
+        if (gasPriceInput) {
+            gasPriceInput.addEventListener('input', (e) => {
+                this.config.gasPrice = parseFloat(e.target.value);
+                this.calculate();
+            });
+        }
+
+        document.querySelectorAll('.day-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                this.config.daysPerWeek = parseInt(e.target.dataset.days);
+                this.calculate();
+            });
+        });
+    }
+
+    calculate() {
+        const monthlyKm = this.config.kmPerDay * this.config.daysPerWeek * 4.5;
+        
+        const gasCost = (monthlyKm / this.config.gasEfficiency) * this.config.gasPrice;
+        const energyCost = (monthlyKm / this.config.electricEfficiency) * this.config.kwhPrice;
+        
+        const totalGasCost = gasCost + this.config.maintenanceGas;
+        const totalElectricCost = energyCost + this.config.maintenanceElectric;
+        
+        const monthlySavings = totalGasCost - totalElectricCost;
+        const yearlySavings = monthlySavings * 12;
+        
+        const scooterPrice = 9000;
+        const roiMonths = Math.ceil(scooterPrice / monthlySavings);
+
+        this.updateDisplay('monthlySavings', monthlySavings);
+        this.updateDisplay('yearlySavings', yearlySavings);
+        this.updateDisplay('roi', `${roiMonths} meses`);
+        
+        this.updateChart(gasCost, energyCost, monthlySavings);
+    }
+
+    updateDisplay(elementId, value) {
+        const element = document.getElementById(elementId);
+        if (element) {
+            if (typeof value === 'number') {
+                const formattedValue = value.toLocaleString('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                    minimumFractionDigits: 2
+                });
+                element.textContent = formattedValue;
+            } else {
+                element.textContent = value;
+            }
+        }
+    }
+
+    initChart() {
+        const ctx = document.getElementById('economyChart');
+        if (!ctx) return;
+
+        this.chart = new Chart(ctx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['Gasolina', 'Elétrica', 'Sua Economia'],
+                datasets: [{
+                    label: 'Custo Mensal (R$)',
+                    data: [0, 0, 0],
+                    backgroundColor: ['#ff4444', '#00c851', '#ffd700'],
+                    borderColor: ['#cc0000', '#007e33', '#ffc400'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `R$ ${context.raw.toFixed(2)}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return 'R$ ' + value;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    updateChart(gasCost, energyCost, savings) {
+        if (this.chart) {
+            this.chart.data.datasets[0].data = [gasCost, energyCost, savings];
+            this.chart.update();
+        }
+    }
+}
+
+// ==========================================
+// 3. SISTEMA DE CARROSSÉIS OTIMIZADOS
+// ==========================================
+
+class PremiumCarousel {
+    constructor(containerId, config = {}) {
+        this.container = document.getElementById(containerId);
+        if (!this.container) return;
+
+        this.config = {
+            autoPlay: true,
+            interval: 5000,
+            dragThreshold: 50,
+            ...config
+        };
+        
+        this.carousel = this.container.querySelector('.carousel-container');
+        this.slides = this.container.querySelectorAll('.carousel-slide');
+        this.indicators = this.container.querySelectorAll('.indicator');
+        this.prevBtn = this.container.querySelector('.carousel-arrow.prev');
+        this.nextBtn = this.container.querySelector('.carousel-arrow.next');
+        
+        this.currentIndex = 0;
+        this.isDragging = false;
+        this.autoPlayInterval = null;
+
+        this.init();
+    }
+
+    init() {
+        this.setupEventListeners();
+        this.updateCarousel();
+        this.startAutoPlay();
+    }
+
+    setupEventListeners() {
+        if (this.prevBtn) {
+            this.prevBtn.addEventListener('click', () => this.prev());
+        }
+        
+        if (this.nextBtn) {
+            this.nextBtn.addEventListener('click', () => this.next());
+        }
+
+        this.indicators.forEach((indicator, index) => {
+            indicator.addEventListener('click', () => this.goToSlide(index));
+        });
+
+        this.container.addEventListener('mousedown', this.dragStart.bind(this));
+        this.container.addEventListener('touchstart', this.dragStart.bind(this), { passive: true });
+        
+        this.container.addEventListener('mousemove', this.drag.bind(this));
+        this.container.addEventListener('touchmove', this.drag.bind(this), { passive: true });
+        
+        this.container.addEventListener('mouseup', this.dragEnd.bind(this));
+        this.container.addEventListener('mouseleave', this.dragEnd.bind(this));
+        this.container.addEventListener('touchend', this.dragEnd.bind(this));
+
+        this.container.addEventListener('mouseenter', () => this.stopAutoPlay());
+        this.container.addEventListener('mouseleave', () => this.startAutoPlay());
+    }
+
+    dragStart(e) {
+        this.isDragging = true;
+        this.startX = e.type.includes('mouse') ? e.pageX : e.touches[0].pageX;
+        this.stopAutoPlay();
+        this.container.style.cursor = 'grabbing';
+    }
+
+    drag(e) {
+        if (!this.isDragging) return;
+        
+        const x = e.type.includes('mouse') ? e.pageX : e.touches[0].pageX;
+        const walk = (x - this.startX) * 2;
+        
+        if (Math.abs(walk) > this.config.dragThreshold) {
+            if (walk > 0) {
+                this.prev();
+            } else {
+                this.next();
+            }
+            this.isDragging = false;
+            this.container.style.cursor = 'grab';
+        }
+    }
+
+    dragEnd() {
+        this.isDragging = false;
+        this.container.style.cursor = 'grab';
+        this.startAutoPlay();
+    }
+
+    next() {
+        this.currentIndex = (this.currentIndex + 1) % this.slides.length;
+        this.updateCarousel();
+    }
+
+    prev() {
+        this.currentIndex = (this.currentIndex - 1 + this.slides.length) % this.slides.length;
+        this.updateCarousel();
+    }
+
+    goToSlide(index) {
+        this.currentIndex = index;
+        this.updateCarousel();
+    }
+
+    updateCarousel() {
+        this.carousel.style.transform = `translateX(-${this.currentIndex * 100}%)`;
+        
+        this.indicators.forEach((indicator, index) => {
+            indicator.classList.toggle('active', index === this.currentIndex);
+        });
+
+        this.slides.forEach((slide, index) => {
+            slide.setAttribute('aria-hidden', index !== this.currentIndex);
+        });
+    }
+
+    startAutoPlay() {
+        if (this.config.autoPlay && !this.autoPlayInterval) {
+            this.autoPlayInterval = setInterval(() => {
+                this.next();
+            }, this.config.interval);
+        }
+    }
+
+    stopAutoPlay() {
+        if (this.autoPlayInterval) {
+            clearInterval(this.autoPlayInterval);
+            this.autoPlayInterval = null;
+        }
+    }
+}
+
+// ==========================================
+// 4. SISTEMA DE OTIMIZAÇÃO E ANALYTICS
+// ==========================================
+
+class OptimizationManager {
+    constructor() {
+        this.experiments = {};
+        this.conversionGoals = {};
+        this.init();
+    }
+
+    init() {
+        this.loadExperiments();
+        this.trackUserBehavior();
+        this.setupConversionTracking();
+    }
+
+    loadExperiments() {
+        this.experiments = {
+            heroCta: {
+                name: 'Hero CTA Text',
+                variants: [
+                    'CALCULE SUA ECONOMIA →',
+                    'QUERO ECONOMIZAR AGORA!',
+                    'TESTE GRÁTIS HOJE ↓'
+                ],
+                distribution: [50, 25, 25]
+            }
+        };
+
+        this.assignVariants();
+    }
+
+    assignVariants() {
+        for (const [expName, experiment] of Object.entries(this.experiments)) {
+            const storedVariant = this.getStoredVariant(expName);
+            let variantIndex;
+            
+            if (storedVariant !== null) {
+                variantIndex = storedVariant;
+            } else {
+                variantIndex = this.getRandomVariant(experiment.distribution);
+                this.storeVariant(expName, variantIndex);
+            }
+            
+            this.applyVariant(expName, variantIndex);
+        }
+    }
+
+    getRandomVariant(distribution) {
+        const random = Math.random() * 100;
+        let cumulative = 0;
+        
+        for (let i = 0; i < distribution.length; i++) {
+            cumulative += distribution[i];
+            if (random <= cumulative) return i;
+        }
+        
+        return 0;
+    }
+
+    applyVariant(experimentName, variantIndex) {
+        const experiment = this.experiments[experimentName];
+        
+        switch(experimentName) {
+            case 'heroCta':
+                const ctaButtons = document.querySelectorAll('.cta-primary');
+                ctaButtons.forEach(btn => {
+                    btn.textContent = experiment.variants[variantIndex];
+                });
+                break;
+        }
+    }
+
+    trackUserBehavior() {
+        document.addEventListener('click', (e) => {
+            const target = e.target;
+            if (target.matches('.btn, .cta-primary, .catalog-btn')) {
+                this.recordEvent('cta_click', {
+                    text: target.textContent,
+                    type: target.className
+                });
+            }
+        });
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    this.recordEvent('section_view', {
+                        section: entry.target.id,
+                        viewTime: Date.now()
+                    });
+                }
+            });
+        }, { threshold: 0.5 });
+
+        document.querySelectorAll('section[id]').forEach(section => {
+            observer.observe(section);
+        });
+    }
+
+    setupConversionTracking() {
+        this.conversionGoals = {
+            test_drive_booking: false,
+            whatsapp_contact: false
+        };
+
+        const testDriveForms = document.querySelectorAll('.test-drive-form');
+        testDriveForms.forEach(form => {
+            form.addEventListener('submit', (e) => {
+                this.recordConversion('test_drive_booking');
+            });
+        });
+
+        const whatsappLinks = document.querySelectorAll('a[href*="wa.me"]');
+        whatsappLinks.forEach(link => {
+            link.addEventListener('click', () => {
+                this.recordConversion('whatsapp_contact');
+            });
+        });
+    }
+
+    recordEvent(eventName, data = {}) {
+        const eventData = {
+            event: eventName,
+            timestamp: Date.now(),
+            sessionId: this.getSessionId(),
+            ...data
+        };
+
+        this.sendToAnalytics(eventData);
+        console.log('Event tracked:', eventData);
+    }
+
+    recordConversion(goalName) {
+        if (!this.conversionGoals[goalName]) {
+            this.conversionGoals[goalName] = true;
+            this.recordEvent('conversion', { goal: goalName });
+        }
+    }
+
+    sendToAnalytics(data) {
+        if (typeof gtag !== 'undefined') {
+            gtag('event', data.event, data);
+        }
+
+        // Envio para API personalizada
+        fetch('/api/analytics', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(data)
+        }).catch(error => {
+            console.log('Analytics error:', error);
+        });
+    }
+
+    getSessionId() {
+        let sessionId = sessionStorage.getItem('session_id');
+        if (!sessionId) {
+            sessionId = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            sessionStorage.setItem('session_id', sessionId);
+        }
+        return sessionId;
+    }
+
+    getStoredVariant(experimentName) {
+        const stored = localStorage.getItem(`ab_${experimentName}`);
+        return stored !== null ? parseInt(stored) : null;
+    }
+
+    storeVariant(experimentName, variantIndex) {
+        localStorage.setItem(`ab_${experimentName}`, variantIndex.toString());
+    }
+}
+
+// ==========================================
+// INICIALIZAÇÃO GERAL DO SISTEMA
+// ==========================================
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Inicializar todos os sistemas
+    new SmartNavigation();
+    new EconomyCalculator();
+    new OptimizationManager();
+    
+    // Inicializar carrosséis
+    const scootersCarousel = new PremiumCarousel('scooters-carousel', {
+        interval: 6000,
+        autoPlay: true
+    });
+
+    const helmetsCarousel = new PremiumCarousel('helmets-carousel', {
+        interval: 5000,
+        autoPlay: true
+    });
+
+    // Configurar botão voltar ao topo
+    const backToTopButton = document.querySelector('.back-to-top');
+    if (backToTopButton) {
+        window.addEventListener('scroll', () => {
+            if (window.pageYOffset > 300) {
+                backToTopButton.classList.add('visible');
+            } else {
+                backToTopButton.classList.remove('visible');
+            }
+        });
+
+        backToTopButton.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    }
+
+    // Menu mobile
+    const menuToggle = document.querySelector('.menu-toggle');
+    const nav = document.querySelector('nav');
+    if (menuToggle && nav) {
+        menuToggle.addEventListener('click', () => {
+            nav.classList.toggle('active');
+            menuToggle.classList.toggle('active');
+            document.body.style.overflow = nav.classList.contains('active') ? 'hidden' : 'auto';
+        });
+    }
+});
+
+// Detecção de WebView do Instagram
+function isInInstagramWebView() {
+    const userAgent = navigator.userAgent || navigator.vendor || window.opera;
+    return /Instagram/i.test(userAgent) || /FBAN|FBAV/i.test(userAgent);
+}
+
+if (isInInstagramWebView()) {
+    document.body.classList.add('instagram-webview');
+}
+</script>
